@@ -61,44 +61,12 @@ spec:
       workspaces:
         - name: output
           workspace: source
-    - name: pylint
-      params:
-      - name: image
-        value: 'quay.io/rofrano/python:3.12-slim'
-      - name: path
-        value: service
-      - name: args
-        value:
-          - --max-line-length=127
-          - tests
-      - name: requirements-file
-        value: requirements.txt
+    - name: lint
       runAfter:
-      - git-clone
+        - git-clone
       taskRef:
         kind: Task
-        name: pylint
+        name: lint
       workspaces:
         - name: source
           workspace: source
-    - name: flake8
-      params:
-      - name: path
-        value: service
-      - name: args
-        value:
-          - --count
-          - --max-complexity=10
-          - --max-line-length=127
-          - --statistics
-          - tests
-      runAfter:
-      - git-clone
-      taskRef:
-        kind: Task
-        name: flake8
-      workspaces:
-      - name: source
-        workspace: source
-workspaces:
-  - name: source
