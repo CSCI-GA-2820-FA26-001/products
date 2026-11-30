@@ -214,3 +214,71 @@ items:
           Workspace, or on the relative path defined by the SUBDIRECTORY
           parameter.
         name: output
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: lint
+  annotations:
+    tekton.dev/categories: Code Quality
+    tekton.dev/tags: python, flake8, pylint
+    tekton.dev/displayName: "lint"
+spec:
+  description: >-
+    Run flake8 and pylint against the checked-out source using the same
+    rules as GitHub Actions CI. Dependencies are installed once from the
+    Pipfile into a virtualenv shared by the steps.
+  workspaces:
+    - name: source
+      description: The workspace with the source code.
+  params:
+    - name: image
+      description: The container image with Python
+      type: string
+      default: quay.io/rofrano/python:3.12-slim
+  volumes:
+    - name: venv
+      emptyDir: {}
+  steps:
+    - name: install
+      image: $(params.image)
+      workingDir: $(workspaces.source.path)
+      volumeMounts:
+        - name: venv
+          mountPath: /venv
+      script: |
+        #!/bin/bash
+        set -e
+        echo "***** Installing dependencies from the Pipfile *****"
+        python -m venv /venv
+        source /venv/bin/activate
+        python -m pip install --upgrade pip pipenv
+        pipenv requirements --dev > /tmp/requirements.txt
+        python -m pip install -r /tmp/requirements.txt
+
+    - name: flake8
+      image: $(params.image)
+      workingDir: $(workspaces.source.path)
+      volumeMounts:
+        - name: venv
+          mountPath: /venv
+      script: |
+        #!/bin/bash
+        set -e
+        source /venv/bin/activate
+        echo "***** Running flake8 *****"
+        flake8 service tests --count --select=E9,F63,F7,F82 --show-source --statistics
+        flake8 service tests --count --max-complexity=10 --max-line-length=127 --statistics
+
+    - name: pylint
+      image: $(params.image)
+      workingDir: $(workspaces.source.path)
+      volumeMounts:
+        - name: venv
+          mountPath: /venv
+      script: |
+        #!/bin/bash
+        set -e
+        source /venv/bin/activate
+        echo "***** Running pylint *****"
+        pylint service tests --max-line-length=127

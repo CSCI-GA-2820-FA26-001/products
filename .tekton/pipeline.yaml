@@ -61,3 +61,12 @@ spec:
       workspaces:
         - name: output
           workspace: source
+    - name: lint
+      runAfter:
+        - git-clone
+      taskRef:
+        kind: Task
+        name: lint
+      workspaces:
+        - name: source
+          workspace: source
