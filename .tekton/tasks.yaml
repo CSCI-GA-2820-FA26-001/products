@@ -282,3 +282,64 @@ spec:
         source /venv/bin/activate
         echo "***** Running pylint *****"
         pylint service tests --max-line-length=127
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: unit-test
+spec:
+  workspaces:
+    - name: source
+  sidecars:
+    - name: postgres
+      image: docker.io/library/postgres:15
+      args:
+        - postgres
+        - -c
+        - listen_addresses=127.0.0.1
+        - -k
+        - /tmp
+      env:
+        - name: PGDATA
+          value: /tmp/products-test-db
+        - name: PGHOST
+          value: /tmp
+        - name: POSTGRES_DB
+          value: testdb
+        - name: POSTGRES_HOST_AUTH_METHOD
+          value: trust
+  steps:
+    - name: pytest
+      image: quay.io/rofrano/python:3.12-slim
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: DATABASE_URI
+          value: postgresql+psycopg://postgres@127.0.0.1:5432/testdb
+        - name: RETRY_COUNT
+          value: "1"
+      script: |
+        #!/bin/bash
+        set -eu
+        python -m venv /tmp/test-venv
+        source /tmp/test-venv/bin/activate
+        python -m pip install pipenv
+        pipenv requirements --dev > /tmp/test-requirements.txt
+        python -m pip install -r /tmp/test-requirements.txt
+
+        python - <<'PY'
+        import os
+        import time
+        import psycopg
+
+        dsn = os.environ["DATABASE_URI"].replace("postgresql+psycopg://", "postgresql://", 1)
+        for attempt in range(30):
+            try:
+                with psycopg.connect(dsn, connect_timeout=2):
+                    break
+            except psycopg.OperationalError:
+                if attempt == 29:
+                    raise
+                time.sleep(1)
+        PY
+
+        pytest --pspec --cov=service --cov-fail-under=95 --disable-warnings
