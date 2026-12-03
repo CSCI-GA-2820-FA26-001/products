@@ -309,3 +309,4 @@ class ProductReviews(Resource):
         product.add_review(data.get("rating"), data.get("text", ""))
         app.logger.info("Review added to product with id [%s]", product_id)
         return product.serialize(), status.HTTP_200_OK
+import os
