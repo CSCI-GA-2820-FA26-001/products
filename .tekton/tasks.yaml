@@ -290,6 +290,9 @@ metadata:
 spec:
   workspaces:
     - name: source
+  volumes:
+    - name: postgres-socket
+      emptyDir: {}
   sidecars:
     - name: postgres
       image: docker.io/library/postgres:15
@@ -297,13 +300,12 @@ spec:
         - postgres
         - -c
         - listen_addresses=127.0.0.1
-        - -k
-        - /tmp
+      volumeMounts:
+        - name: postgres-socket
+          mountPath: /var/run/postgresql
       env:
         - name: PGDATA
           value: /tmp/products-test-db
-        - name: PGHOST
-          value: /tmp
         - name: POSTGRES_DB
           value: testdb
         - name: POSTGRES_HOST_AUTH_METHOD
