@@ -119,3 +119,17 @@ spec:
       workspaces:
         - name: source
           workspace: source
+    - name: deploy
+      runAfter:
+        - buildah
+      params:
+        - name: image-url
+          value: $(tasks.buildah.results.IMAGE_URL)
+        - name: image-digest
+          value: $(tasks.buildah.results.IMAGE_DIGEST)
+      taskRef:
+        kind: Task
+        name: deploy-products
+      workspaces:
+        - name: source
+          workspace: source
