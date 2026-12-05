@@ -345,3 +345,44 @@ spec:
         PY
 
         pytest --pspec --cov=service --cov-fail-under=95 --disable-warnings
+
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: deploy-products
+spec:
+  params:
+    - name: image-url
+      type: string
+    - name: image-digest
+      type: string
+  workspaces:
+    - name: source
+  results:
+    - name: route-url
+      description: External HTTPS URL for the Products service
+  steps:
+    - name: deploy
+      image: quay.io/openshift/origin-cli:4.18
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: IMAGE_URL
+          value: $(params.image-url)
+        - name: IMAGE_DIGEST
+          value: $(params.image-digest)
+        - name: ROUTE_RESULT
+          value: $(results.route-url.path)
+      script: |
+        #!/bin/bash
+        set -euo pipefail
+
+        image="${IMAGE_URL%@*}@$IMAGE_DIGEST"
+        oc set image --local -f k8s/deployment.yaml products="$image" -o yaml |
+          oc apply -f -
+        oc apply -f k8s/service.yaml -f openshift/route.yaml
+        oc rollout status deployment/products --timeout=180s
+
+        host="$(oc get route products -o jsonpath='{.spec.host}')"
+        test -n "$host"
+        printf 'https://%s' "$host" > "$ROUTE_RESULT"
