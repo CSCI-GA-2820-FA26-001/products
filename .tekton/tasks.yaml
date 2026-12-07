@@ -435,3 +435,33 @@ spec:
 
         echo "***** Running BDD tests against $BASE_URL *****"
         behave --tags="$(params.TAGS)"
+# ===== BEGIN BDD CLEANUP (comment out this block to keep test products) =====
+    - name: cleanup
+      image: quay.io/rofrano/pipeline-selenium:sp26
+      env:
+        - name: BASE_URL
+          value: $(params.BASE_URL)
+      script: |
+        #!/usr/bin/env python3
+        """Delete the products created by the BDD scenarios (names ending in a random hex suffix)."""
+        import json
+        import os
+        import re
+        import urllib.request
+
+        TEST_NAME = re.compile(
+            r"^(Create|Delete|Read|Review|Update|Missing|Notebook|Pencil|Query)"
+            r"-(?:.*-)?[0-9a-f]{8}(?:[0-9a-f]{4})?(?:-.*)?$"
+        )
+
+        base = os.environ["BASE_URL"].rstrip("/") + "/api/products"
+        with urllib.request.urlopen(base, timeout=30) as response:
+            products = json.load(response)
+
+        test_products = [p for p in products if TEST_NAME.search(p["name"])]
+        for product in test_products:
+            request = urllib.request.Request(f"{base}/{product['id']}", method="DELETE")
+            urllib.request.urlopen(request, timeout=30)
+
+        print(f"***** Deleted {len(test_products)} test products; kept {len(products) - len(test_products)} *****")
+# ===== END BDD CLEANUP =====
