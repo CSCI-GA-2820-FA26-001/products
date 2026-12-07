@@ -386,3 +386,52 @@ spec:
         host="$(oc get route products -o jsonpath='{.spec.host}')"
         test -n "$host"
         printf 'https://%s' "$host" > "$ROUTE_RESULT"
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: behave
+  annotations:
+    tekton.dev/categories: Testing
+    tekton.dev/tags: python, bdd, behave, selenium
+    tekton.dev/displayName: "behave"
+spec:
+  description: >-
+    Run the Behave BDD scenarios with Selenium (headless Chrome) against a
+    deployed instance of the service at BASE_URL.
+  workspaces:
+    - name: source
+      description: The workspace with the source code.
+  params:
+    - name: BASE_URL
+      description: The route URL of the deployed service to test
+      type: string
+    - name: WAIT_SECONDS
+      description: Seconds Selenium waits for elements
+      type: string
+      default: "60"
+    - name: TAGS
+      description: Behave tag expression for the scenarios to run
+      type: string
+      default: "not @empty_catalog"
+  steps:
+    - name: behave
+      image: quay.io/rofrano/pipeline-selenium:sp26
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: BASE_URL
+          value: $(params.BASE_URL)
+        - name: WAIT_SECONDS
+          value: $(params.WAIT_SECONDS)
+      script: |
+        #!/bin/bash
+        set -e
+        echo "***** Installing dependencies from the Pipfile *****"
+        python -m venv /tmp/venv
+        source /tmp/venv/bin/activate
+        python -m pip install --upgrade pip pipenv
+        pipenv requirements --dev > /tmp/requirements.txt
+        python -m pip install -r /tmp/requirements.txt
+
+        echo "***** Running BDD tests against $BASE_URL *****"
+        behave --tags="$(params.TAGS)"
