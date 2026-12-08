@@ -1,0 +1,29 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: products-template
+spec:
+  params:
+    - name: git-repo-url
+    - name: git-revision
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: products-run-
+      spec:
+        taskRunTemplate:
+          serviceAccountName: pipeline
+        pipelineRef:
+          name: products
+        params:
+          - name: repo-url
+            value: $(tt.params.git-repo-url)
+          - name: revision
+            value: $(tt.params.git-revision)
+          - name: image
+            value: image-registry.openshift-image-registry.svc:5000/yl14487-dev-dev/products-service:$(tt.params.git-revision)
+        workspaces:
+          - name: source
+            persistentVolumeClaim:
+              claimName: products-source

@@ -1,0 +1,27 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: Trigger
+metadata:
+  name: products-trigger
+spec:
+  serviceAccountName: pipeline
+  interceptors:
+    - ref:
+        name: github
+        kind: ClusterInterceptor
+      params:
+        - name: secretRef
+          value:
+            secretName: products-webhook
+            secretKey: secretToken
+        - name: eventTypes
+          value: ["push"]
+    - ref:
+        name: cel
+        kind: ClusterInterceptor
+      params:
+        - name: filter
+          value: "body.ref == 'refs/heads/master' && body.deleted == false"
+  bindings:
+    - ref: products-binding
+  template:
+    ref: products-template
